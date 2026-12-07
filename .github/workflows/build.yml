@@ -1,0 +1,38 @@
+name: Build PrismSMP-MUTATION
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Locate project (unzips a .zip if there is no pom.xml)
+        run: |
+          set -e
+          if [ ! -f pom.xml ] && [ -z "$(find . -maxdepth 3 -name pom.xml | head -n1)" ]; then
+            ZIP=$(ls *.zip 2>/dev/null | head -n1 || true)
+            if [ -n "$ZIP" ]; then
+              mkdir -p _src
+              unzip -q "$ZIP" -d _src
+            fi
+          fi
+          POM=$(find . -name pom.xml -not -path '*/target/*' | head -n1)
+          echo "PROJECT_DIR=$(dirname "$POM")" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: mvn -B package
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrismSMP-MUTATION
+          path: ${{ env.PROJECT_DIR }}/target/PrismSMP-MUTATION.jar
